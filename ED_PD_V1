@@ -1,0 +1,36 @@
+# cSpell:disable
+# Datos de entrada: demanda y probabilidades
+demanda = [0, 1, 2, 3, 4, 5]
+probabilidad = [0.10, 0.15, 0.40, 0.15, 0.10, 0.10]
+
+# Condiciones máximas permitidas
+max_prob_escasez = 0.45
+max_escasez_esperada = 1
+max_exceso_esperado = 2
+
+# Función para calcular probabilidad de escasez, escasez esperada y exceso esperado
+def evaluar_q(Q, demanda, probabilidad):
+    prob_escasez = sum(p for d, p in zip(demanda, probabilidad) if d > Q)
+    escasez_esperada = sum((d - Q) * p for d, p in zip(demanda, probabilidad) if d > Q)
+    exceso_esperado = sum((Q - d) * p for d, p in zip(demanda, probabilidad) if d < Q)
+    return prob_escasez, escasez_esperada, exceso_esperado
+
+# Evaluar para todos los posibles niveles de inventario Q
+resultados_validos = []
+
+for Q in demanda:
+    prob_esc, esc_esp, exc_esp = evaluar_q(Q, demanda, probabilidad)
+    if prob_esc <= max_prob_escasez and esc_esp <= max_escasez_esperada and exc_esp <= max_exceso_esperado:
+        resultados_validos.append({
+            'Q': Q,
+            'Prob_escasez': round(prob_esc, 4),
+            'Escasez_esperada': round(esc_esp, 4),
+            'Exceso_esperado': round(exc_esp, 4)
+        })
+
+# Mostrar resultados
+print("Niveles de inventario válidos (Q):\n")
+for r in resultados_validos:
+    print(f"Q = {r['Q']}, Prob_escasez = {r['Prob_escasez']}, "
+          f"Escasez_esperada = {r['Escasez_esperada']}, "
+          f"Exceso_esperado = {r['Exceso_esperado']}")

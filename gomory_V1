@@ -1,0 +1,23 @@
+import pulp
+# cSpell:disable
+# Definir el problema
+prob = pulp.LpProblem("PL Entero", pulp.LpMaximize)
+
+# Variables enteras
+x1 = pulp.LpVariable('x1', lowBound=0, cat='Integer')
+x2 = pulp.LpVariable('x2', lowBound=0, cat='Integer')
+
+# Función objetivo
+prob += 1 * x1 + 1 * x2
+
+# Restricciones
+prob += 3*x1 + 2*x2 <= 5
+prob +=          x2 <= 2
+
+# Resolver
+prob.solve(pulp.PULP_CBC_CMD(msg=True))
+
+print(f"Status: {pulp.LpStatus[prob.status]}")
+print(f"x1 = {pulp.value(x1)}")
+print(f"x2 = {pulp.value(x2)}")
+print(f"Z = {pulp.value(prob.objective)}")

@@ -1,0 +1,36 @@
+from pulp import LpMaximize, LpProblem, LpVariable, lpSum, LpBinary
+
+# Data
+values = [4, 2, 1, 7, 3, 6]
+weight= [5, 8, 8, 6, 1, 5]
+n = len(values)
+
+# create models
+models = LpProblem("Problem_the_box", LpMaximize)
+
+# Variables the decision binary
+x = [LpVariable(f"x{i+1}", cat=LpBinary) for i in range(n)]
+
+# Function value total
+models += lpSum(values[i] * x[i] for i in range(n))
+
+# Restriction the weight total
+models += lpSum(weight[i] * x[i] for i in range(n)) <= 15
+
+# Restriction of at least 3 components
+models += lpSum(x[i] for i in range(n)) >= 3
+
+# Resolver el models
+models.solve()
+
+# Results
+print("Components:")
+for i in range(n):
+    if x[i].value() == 1:
+        print(f" - C{i+1} (Value: {values[i]}, Weight: {weight[i]})")
+
+value_total = sum(values[i] for i in range(n) if x[i].value() == 1)
+weight_total = sum(weight[i] for i in range(n) if x[i].value() == 1)
+
+print(f"\nValue total: {value_total}")
+print(f"Weight total: {weight_total}")

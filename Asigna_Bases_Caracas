@@ -1,0 +1,92 @@
+
+from pulp import LpProblem, LpMinimize, LpVariable, lpSum, LpBinary, LpStatus, value, PULP_CBC_CMD
+
+# Índices 1..6
+zones = [1,2,3,4,5,6]
+
+# Vecinos: dictionary mapping zone -> list of zones that cover it (including itself)
+adj = {
+    1: [1,2,3,4,6],      # Libertador: Sucre, Baruta, Chacao, La Guaira + itself
+    2: [2,1,3,4],        # Sucre: Libertador, Chacao, Baruta + itself
+    3: [3,1,2,4,5],      # Baruta: Libertador, Sucre, Chacao, El Hatillo + itself
+    4: [4,1,2,3],        # Chacao: Libertador; Sucre; Baruta + itself
+    5: [5,3],            # El Hatillo: Baruta + itself
+    6: [6,1]             # La Guaira: Libertador + itself
+}
+
+# Model function to build and solve once (optionally with additional constraint)
+def solve_with_extra_constraint(extra_constraint=None):
+    model = LpProblem("SetCoverBases", LpMinimize)
+    y = {i: LpVariable(f"y{i}", cat=LpBinary) for i in zones}
+    # objective
+    model += lpSum(y[i] for i in zones)
+    # coverage constraints
+    for i in zones:
+        model += lpSum(y[j] for j in adj[i]) >= 1, f"cover_{i}"
+    # extra_constraint: list of (i, val) meaning y_i == val must be avoided; we represent as linear cut later
+    if extra_constraint is not None:
+        # extra_constraint is a list of values for y's to forbid (e.g. {1:1,3:1} means forbid that y1=1 and y3=1 simultaneously)
+        # we add the linear cut: sum_{i in S} y_i <= |S|-1  if extra_constraint requires all y_i in S to be 1
+        S = [i for i,val in extra_constraint.items() if val==1]
+        if len(S) > 0:
+            model += lpSum(y[i] for i in S) <= len(S)-1, "exclude_solution"
+    # solve
+    solver = PULP_CBC_CMD(msg=False)
+    model.solve(solver)
+    status = LpStatus[model.status]
+    if status != "Optimal":
+        return None, None, status
+    sol = {i: int(value(y[i])) for i in zones}
+    obj = value(model.objective)
+    return sol, int(obj), status
+
+# First solve: get optimal value and one solution
+sol0, obj0, status0 = solve_with_extra_constraint()
+print("Status:", status0)
+print("One optimal solution (found):", sol0, "Objective:", obj0)
+
+# Enumerate all optimal solutions by forbidding previously found exact patterns
+optimal_solutions = []
+forbidden_sets = []
+if sol0 is None:
+    print("No solution.")
+else:
+    optimal_solutions.append(sol0)
+    # build forbidden set for sol0
+    forb = {i: sol0[i] for i in zones}
+    forbidden_sets.append(forb)
+
+    while True:
+        # add constraint to forbid all previous solutions (we do iteratively by forbidding each exact combination)
+        # to avoid building huge model, we call solve_with_extra_constraint for each forbidden set in turn, but
+        # easier: build combined model that excludes any previous solution by adding cuts sum_{i | sol_i =1} y_i <= k-1
+        def solve_excluding_list(forb_list):
+            model = LpProblem("SetCoverBases_exclude", LpMinimize)
+            y = {i: LpVariable(f"y{i}", cat=LpBinary) for i in zones}
+            model += lpSum(y[i] for i in zones)
+            for i in zones:
+                model += lpSum(y[j] for j in adj[i]) >= 1
+            # add exclusion cuts
+            for idx, f in enumerate(forb_list):
+                S = [i for i,val in f.items() if val==1]
+                if len(S)>0:
+                    model += lpSum(y[i] for i in S) <= len(S)-1
+            solver = PULP_CBC_CMD(msg=False)
+            model.solve(solver)
+            if LpStatus[model.status] != "Optimal":
+                return None, None, LpStatus[model.status]
+            sol = {i: int(value(y[i])) for i in zones}
+            return sol, int(value(model.objective)), "Optimal"
+
+        sol_new, obj_new, st = solve_excluding_list(forbidden_sets)
+        if sol_new is None:
+            break
+        if obj_new != obj0:
+            break
+        # if new solution found and obj equals optimal, add and continue
+        optimal_solutions.append(sol_new)
+        forbidden_sets.append({i: sol_new[i] for i in zones})
+
+print("\nAll optimal solutions (objective = {}) :".format(obj0))
+for s in optimal_solutions:
+    print(s)

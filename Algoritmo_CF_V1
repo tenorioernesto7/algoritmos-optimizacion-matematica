@@ -1,0 +1,117 @@
+# cSpell:disable
+def calcular_costo_efectivo(cambio, tasa, costo_unitario):
+    return cambio / tasa + costo_unitario
+
+def input_diccionario_claves(claves, mensaje):
+    dicc = {}
+    for c in claves:
+        while True:
+            try:
+                val = float(input(f"{mensaje} para {c}: "))
+                dicc[c] = val
+                break
+            except ValueError:
+                print("Entrada inválida. Intenta de nuevo.")
+    return dicc
+
+def input_matriz(claves1, claves2, mensaje):
+    matriz = {}
+    for c1 in claves1:
+        matriz[c1] = {}
+        for c2 in claves2:
+            while True:
+                try:
+                    val = float(input(f"{mensaje} para {c1} - {c2}: "))
+                    matriz[c1][c2] = val
+                    break
+                except ValueError:
+                    print("Entrada inválida. Intenta de nuevo.")
+    return matriz
+
+def heuristica_mes(inventario, demanda_mes, lineas, productos, tasa_produccion, costo_unitario, costo_cambio, costo_tenencia):
+    produccion = {l: None for l in lineas}
+    inv_final = {}
+    costos = {'produccion': 0, 'cambio': 0, 'inventario': 0}
+
+    necesidad = {p: max(0, demanda_mes[p] - inventario[p]) for p in productos}
+    orden_prioridad = sorted(productos, key=lambda p: necesidad[p], reverse=True)
+
+    for l in lineas:
+        mejor_opcion = None
+        mejor_costo = float('inf')
+        for p in orden_prioridad:
+            if necesidad[p] == 0:
+                continue
+            if tasa_produccion[l][p] > 0:
+                costo_eff = calcular_costo_efectivo(costo_cambio[l][p], tasa_produccion[l][p], costo_unitario[l][p])
+                if costo_eff < mejor_costo:
+                    mejor_costo = costo_eff
+                    mejor_opcion = p
+        if mejor_opcion:
+            produccion[l] = mejor_opcion
+            unidades = min(tasa_produccion[l][mejor_opcion], necesidad[mejor_opcion])
+            inventario[mejor_opcion] += unidades
+            costos['produccion'] += unidades * costo_unitario[l][mejor_opcion]
+            costos['cambio'] += costo_cambio[l][mejor_opcion]
+            necesidad[mejor_opcion] -= unidades
+
+    for p in productos:
+        inv_final[p] = max(0, inventario[p] - demanda_mes[p])
+        costos['inventario'] += inv_final[p] * costo_tenencia[p]
+
+    return produccion, inv_final, costos
+
+def main():
+    productos = ['P1', 'P2', 'P3']
+    lineas = ['L1', 'L2']
+    meses = 6
+
+    print("Ingrese la demanda por producto y mes:")
+    demanda_total = {}
+    for p in productos:
+        demanda_total[p] = []
+        for m in range(1, meses + 1):
+            while True:
+                try:
+                    d = float(input(f"Demanda de {p} para mes {m}: "))
+                    demanda_total[p].append(d)
+                    break
+                except ValueError:
+                    print("Valor inválido. Intente de nuevo.")
+
+    print("\nIngrese inventario inicial por producto:")
+    inventario = input_diccionario_claves(productos, "Inventario inicial")
+
+    print("\nIngrese costo de tenencia por producto:")
+    costo_tenencia = input_diccionario_claves(productos, "Costo tenencia")
+
+    print("\nIngrese costo de cambio para cada línea y producto:")
+    costo_cambio = input_matriz(lineas, productos, "Costo cambio")
+
+    print("\nIngrese tasa de producción (unidades/mes) para cada línea y producto:")
+    tasa_produccion = input_matriz(lineas, productos, "Tasa producción")
+
+    print("\nIngrese costo unitario de producción para cada línea y producto:")
+    costo_unitario = input_matriz(lineas, productos, "Costo unitario")
+
+    for mes in range(meses):
+        demanda_mes = {p: demanda_total[p][mes] for p in productos}
+        produccion, inventario, costos = heuristica_mes(
+            inventario.copy(), demanda_mes, lineas, productos,
+            tasa_produccion, costo_unitario, costo_cambio, costo_tenencia
+        )
+        print(f"\n📆 Mes {mes+1}")
+        print("Demanda:", demanda_mes)
+        print("Producción asignada por línea:", produccion)
+        print("Inventario final:", inventario)
+        print("Costos del mes:", costos)
+
+        for p in productos:
+            inventario[p] = max(0, inventario[p] - demanda_mes[p]) + (
+                tasa_produccion['L1'].get(p, 0) if produccion['L1'] == p else 0
+            ) + (
+                tasa_produccion['L2'].get(p, 0) if produccion['L2'] == p else 0
+            )
+
+if __name__ == "__main__":
+    main()

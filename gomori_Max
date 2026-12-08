@@ -1,0 +1,78 @@
+import pulp
+# cSpell:disable
+def input_vector(prompt, length):
+    while True:
+        try:
+            vals = input(prompt).strip().split()
+            if len(vals) != length:
+                print(f"Ingresa exactamente {length} valores separados por espacio.")
+                continue
+            return [float(v) for v in vals]
+        except:
+            print("Entrada inválida. Intenta de nuevo.")
+
+def input_restriction(n_vars, idx):
+    while True:
+        try:
+            coef = input_vector(f"Coeficientes restricción #{idx+1} (separados por espacio): ", n_vars)
+            signo = input("Tipo de restricción (<=, >=, =): ").strip()
+            if signo not in ["<=", ">=", "="]:
+                print("El signo debe ser <=, >= o =.")
+                continue
+            rhs = float(input("Lado derecho (valor numérico): "))
+            return coef, signo, rhs
+        except:
+            print("Entrada inválida. Intenta de nuevo.")
+
+def construir_problema():
+    print("Resolver problema entero de Programación Lineal (Max Z = c·x)")
+    n_vars = int(input("Número de variables: "))
+    c = input_vector(f"Ingrese coeficientes de función objetivo (x1 a x{n_vars}): ", n_vars)
+
+    n_rest = int(input("Número de restricciones: "))
+    restricciones = []
+    for i in range(n_rest):
+        coef, signo, rhs = input_restriction(n_vars, i)
+        restricciones.append((coef, signo, rhs))
+
+    # Crear problema
+    prob = pulp.LpProblem("PLE_Usuario", pulp.LpMaximize)
+
+    # Variables enteras no negativas
+    vars = [pulp.LpVariable(f"x{i+1}", lowBound=0, cat='Integer') for i in range(n_vars)]
+
+    # Función objetivo
+    prob += pulp.lpDot(c, vars)
+
+    # Restricciones
+    for coef, signo, rhs in restricciones:
+        expr = pulp.lpDot(coef, vars)
+        if signo == "<=":
+            prob += expr <= rhs
+        elif signo == ">=":
+            prob += expr >= rhs
+        else:
+            prob += expr == rhs
+
+    return prob, vars
+
+def resolver_problema(prob, vars):
+    print("\nResolviendo problema...")
+    prob.solve(pulp.PULP_CBC_CMD(msg=True))
+
+    status = pulp.LpStatus[prob.status]
+    print(f"\nEstado de la solución: {status}")
+
+    if status == "Optimal":
+        sol = [pulp.value(v) for v in vars]
+        z = pulp.value(prob.objective)
+        print("Solución óptima encontrada:")
+        for i, val in enumerate(sol):
+            print(f"  x{i+1} = {val}")
+        print(f"Valor óptimo Z = {z}")
+    else:
+        print("No se encontró solución óptima.")
+
+if __name__ == "__main__":
+    prob, vars = construir_problema()
+    resolver_problema(prob, vars)

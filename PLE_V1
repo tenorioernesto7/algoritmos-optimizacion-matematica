@@ -1,0 +1,70 @@
+from pulp import LpMaximize, LpProblem, LpVariable, lpSum, LpBinary, LpInteger, PULP_CBC_CMD
+# cSpell:disable
+# Entrada de datos
+n = int(input("Ingrese el número de componentes: "))
+
+print("Ingrese los valores separados por coma (por ejemplo: 4,2,1,7,3,6):")
+values = list(map(int, input().split(',')))
+
+print("Ingrese los pesos separados por coma (por ejemplo: 5,8,8,6,1,5):")
+weights = list(map(int, input().split(',')))
+
+print("Ingrese el límite máximo de peso (por ejemplo: 15):")
+peso_maximo = int(input())
+
+print("Ingrese la cantidad mínima de componentes (por ejemplo: 3):")
+min_componentes = int(input())
+
+print("¿Las variables son binarias o enteras? (Escriba 'binarias' o 'enteras'):")
+tipo_var = input().strip().lower()
+if tipo_var == 'binarias':
+    categoria = LpBinary
+elif tipo_var == 'enteras':
+    categoria = LpInteger
+else:
+    print("Tipo de variable inválido. Se asumirá binaria por defecto.")
+    categoria = LpBinary
+
+# Modelo
+modelo = LpProblem("Problema_de_la_caja", LpMaximize)
+
+# Variables de decisión
+x = [LpVariable(f"x{i+1}", cat=categoria) for i in range(n)]
+
+# Función objetivo
+modelo += lpSum(values[i] * x[i] for i in range(n)), "Valor_total"
+
+# Restricciones
+modelo += lpSum(weights[i] * x[i] for i in range(n)) <= peso_maximo, "Restricción_peso"
+modelo += lpSum(x[i] for i in range(n)) >= min_componentes, "Restricción_cantidad"
+
+# Mostrar el modelo como PL
+print("\n==== FORMULACIÓN DEL PROBLEMA ====\n")
+print("Maximizar:")
+print("  Z = " + " + ".join(f"{values[i]}x{i+1}" for i in range(n)))
+
+print("\nSujeto a:")
+print("  " + " + ".join(f"{weights[i]}x{i+1}" for i in range(n)) + f" <= {peso_maximo}")
+print("  " + " + ".join(f"x{i+1}" for i in range(n)) + f" >= {min_componentes}")
+print("\nVariables:")
+if categoria == LpBinary:
+    print("  xᵢ ∈ {0,1} para i = 1,...,%d" % n)
+else:
+    print("  xᵢ ∈ ℤ⁺ (enteros no negativos) para i = 1,...,%d" % n)
+
+# Resolver
+modelo.solve(PULP_CBC_CMD(msg=0))
+
+# Mostrar resultados
+print("\n==== RESULTADOS ====\n")
+print("Componentes seleccionados:")
+valor_total = 0
+peso_total = 0
+for i in range(n):
+    if x[i].value() == 1:
+        print(f" - C{i+1} (Valor: {values[i]}, Peso: {weights[i]})")
+        valor_total += values[i]
+        peso_total += weights[i]
+
+print(f"\nValor total: {valor_total}")
+print(f"Peso total: {peso_total}")

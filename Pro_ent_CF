@@ -1,0 +1,71 @@
+from pulp import LpProblem, LpMaximize, LpVariable, lpSum, LpInteger, LpBinary, PULP_CBC_CMD, LpStatus, value
+
+# --- Datos ---
+# costos fijos
+F1 = 230  # maquinaria barras
+F2 = 90   # maquinaria láminas
+F3 = 140  # maquinaria tubos
+
+# márgenes unitarios (precio - costo variable)
+m1 = 9    # barras
+m2 = 6    # láminas
+m3 = 11   # tubos
+
+# recursos disponibles
+hours_avail = 180
+metal_avail = 200
+
+# consumos por unidad
+h1, w1 = 5, 6   # barras: horas, metal
+h2, w2 = 3, 4   # láminas
+h3, w3 = 7, 5   # tubos
+
+# límites superiores razonables (big-M)
+M1 = 33  # max barras por recursos
+M2 = 50  # max láminas
+M3 = 25  # max tubos
+
+# --- Modelo ---
+model = LpProblem("MetalWorks_profit_maximization", LpMaximize)
+
+# Variables
+x1 = LpVariable("x1_barras", lowBound=0, cat=LpInteger)
+x2 = LpVariable("x2_laminas", lowBound=0, cat=LpInteger)
+x3 = LpVariable("x3_tubos", lowBound=0, cat=LpInteger)
+
+y1 = LpVariable("y1_usa_maquina_barras", cat=LpBinary)
+y2 = LpVariable("y2_usa_maquina_laminas", cat=LpBinary)
+y3 = LpVariable("y3_usa_maquina_tubos", cat=LpBinary)
+
+# Objetivo (max beneficio neto: margen variable - costos fijos si se alquila)
+model += m1*x1 + m2*x2 + m3*x3 - (F1*y1 + F2*y2 + F3*y3), "Beneficio_neto"
+
+# Restricciones de recursos
+model += h1*x1 + h2*x2 + h3*x3 <= hours_avail, "Horas_disponibles"
+model += w1*x1 + w2*x2 + w3*x3 <= metal_avail, "Metal_disponible"
+
+# Vinculación producción -> alquiler (Big-M)
+model += x1 <= M1 * y1, "Vinculacion_barras"
+model += x2 <= M2 * y2, "Vinculacion_laminas"
+model += x3 <= M3 * y3, "Vinculacion_tubos"
+
+# (opcional) limitar variables por su UB para seguridad
+model += x1 <= M1, "UB_x1"
+model += x2 <= M2, "UB_x2"
+model += x3 <= M3, "UB_x3"
+
+# --- Resolver ---
+# Puedes cambiar solver si cuentas con Gurobi/CPLEX, por ejemplo:
+# model.solve(GUROBI(...))
+solver = PULP_CBC_CMD(msg=True)
+model.solve(solver)
+
+# --- Resultados ---
+print("Status:", LpStatus[model.status])
+print("Beneficio neto (Z) =", value(model.objective))
+print("x1 (barras) =", x1.varValue)
+print("x2 (laminas) =", x2.varValue)
+print("x3 (tubos) =", x3.varValue)
+print("y1 (alquila barras) =", y1.varValue)
+print("y2 (alquila laminas) =", y2.varValue)
+print("y3 (alquila tubos) =", y3.varValue)

@@ -1,0 +1,59 @@
+# cSpell:disable
+def leer_tabla_valores(etiqueta, max_presupuesto):
+    print(f"\n📊 Ingrese los valores de {etiqueta} según el gasto (de 0 a {max_presupuesto}):")
+    tabla = {}
+    for gasto in range(max_presupuesto + 1):
+        valor = float(input(f"  {etiqueta} con {gasto} millones: "))
+        tabla[gasto] = valor
+    return tabla
+
+def iniciar_asignacion_recursos():
+    print("📈 ASIGNADOR DE PRESUPUESTO EN FASES DE MARKETING")
+    print("Este programa asigna un presupuesto entre 3 fases para maximizar o minimizar una función objetivo dependiente de:")
+    print(" - m(gasto): participación de mercado capturada en Fase 1")
+    print(" - f2(gasto): fracción retenida en Fase 2")
+    print(" - f3(gasto): fracción retenida en Fase 3\n")
+
+    max_presupuesto = int(input("💰 Ingrese el presupuesto total disponible (en millones): "))
+    objetivo = input("🎯 ¿Desea 'maximizar' o 'minimizar' la participación retenida? ").strip().lower()
+
+    print("\n📝 Ingreso de tablas:")
+    m_tabla = leer_tabla_valores("m (Fase 1)", max_presupuesto)
+    f2_tabla = leer_tabla_valores("f2 (Fase 2)", max_presupuesto)
+    f3_tabla = leer_tabla_valores("f3 (Fase 3)", max_presupuesto)
+
+    return max_presupuesto, objetivo, m_tabla, f2_tabla, f3_tabla
+
+def asignar_presupuesto(max_presupuesto, objetivo, m_tabla, f2_tabla, f3_tabla):
+    mejor_valor = float('-inf') if objetivo == "maximizar" else float('inf')
+    mejor_asignacion = None
+
+    for g1 in range(max_presupuesto + 1):  # gasto en Fase 1
+        for g2 in range(max_presupuesto - g1 + 1):  # gasto en Fase 2
+            g3 = max_presupuesto - g1 - g2  # gasto en Fase 3
+
+            m = m_tabla[g1]
+            f2 = f2_tabla[g2]
+            f3 = f3_tabla[g3]
+
+            resultado = m * f2 * f3  # función objetivo
+
+            if (objetivo == "maximizar" and resultado > mejor_valor) or \
+               (objetivo == "minimizar" and resultado < mejor_valor):
+                mejor_valor = resultado
+                mejor_asignacion = (g1, g2, g3)
+
+    return mejor_asignacion, mejor_valor
+
+def mostrar_resultado(asignacion, valor, objetivo):
+    g1, g2, g3 = asignacion
+    print("\n✅ MEJOR ASIGNACIÓN DE PRESUPUESTO:")
+    print(f"  Fase 1: {g1} millones")
+    print(f"  Fase 2: {g2} millones")
+    print(f"  Fase 3: {g3} millones")
+    print(f"\n🎯 Resultado {'máximo' if objetivo == 'maximizar' else 'mínimo'} de participación retenida: {valor:.4f}")
+
+if __name__ == "__main__":
+    max_presupuesto, objetivo, m_tabla, f2_tabla, f3_tabla = iniciar_asignacion_recursos()
+    asignacion, valor = asignar_presupuesto(max_presupuesto, objetivo, m_tabla, f2_tabla, f3_tabla)
+    mostrar_resultado(asignacion, valor, objetivo)

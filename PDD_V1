@@ -1,0 +1,88 @@
+# cSpell:disable
+def leer_lista_numeros(mensaje, cantidad):
+    print(mensaje)
+    lista = []
+    for i in range(cantidad):
+        valor = int(input(f"  Valor {i+1}: "))
+        lista.append(valor)
+    return lista
+
+def iniciar_programa():
+    print("📦 BIENVENIDO AL OPTIMIZADOR DE PRODUCCIÓN E INVENTARIO")
+    print("Este programa usa programación dinámica para minimizar los costos de producción e inventario de un producto durante un horizonte de tiempo.")
+
+    # Datos generales
+    n = int(input("\n🔢 Ingrese el número de meses a planificar: "))
+    capacidad_max = int(input("📦 Ingrese la capacidad máxima de almacenamiento (productos): "))
+    inventario_inicial = int(input("📥 Ingrese el inventario inicial de productos: "))
+
+    # Demanda mensual
+    demanda = leer_lista_numeros(f"\n📈 Ingrese la demanda de productos para cada uno de los {n} meses:", n)
+
+    # Costos de producción
+    print("\n💰 Ingrese los costos de producción:")
+    costo_produccion = {}
+    for u in [0, 1, 2]:
+        costo = int(input(f"  Costo por producir {u} productos en un mes: "))
+        costo_produccion[u] = costo
+
+    # Costos de inventario
+    print("\n🏷️ Ingrese el costo de inventario por mantener cierta cantidad de productos al final de un mes:")
+    costo_inventario = {}
+    for x in range(capacidad_max + 1):
+        costo = int(input(f"  Costo por tener {x} productos almacenados: "))
+        costo_inventario[x] = costo
+
+    return n, capacidad_max, inventario_inicial, demanda, costo_produccion, costo_inventario
+
+def resolver_planificacion(n, capacidad_max, inventario_inicial, demanda, costo_produccion, costo_inventario):
+    # Diccionario para almacenar el costo mínimo futuro desde mes t en adelante, en cada estado
+    costos = [{} for _ in range(n + 1)]
+    decisiones = [{} for _ in range(n)]
+
+    # Condición final (después del último mes): costo futuro es 0 para todos los inventarios válidos
+    for x in range(capacidad_max + 1):
+        costos[n][x] = 0
+
+    # Iteramos desde el último mes hasta el primero
+    for t in reversed(range(n)):
+        for x in range(capacidad_max + 1):  # estado: inventario actual
+            mejor_costo = float('inf')
+            mejor_u = None
+
+            for u in [0, 1, 2]:  # decisiones posibles de producción
+                inventario_final = x + u - demanda[t]
+
+                # Solo considerar si el inventario final es válido (no negativo, ni excede capacidad)
+                if 0 <= inventario_final <= capacidad_max:
+                    costo_total = (
+                        costo_produccion[u] +
+                        costo_inventario[inventario_final] +
+                        costos[t + 1][inventario_final]
+                    )
+                    if costo_total < mejor_costo:
+                        mejor_costo = costo_total
+                        mejor_u = u
+
+            # Guardamos el mejor costo y decisión para este estado
+            costos[t][x] = mejor_costo
+            decisiones[t][x] = mejor_u
+
+    return costos, decisiones
+
+def mostrar_resultados(n, inventario_inicial, decisiones, costos):
+    print("\n✅ POLÍTICA ÓPTIMA DE PRODUCCIÓN:")
+    estado = inventario_inicial
+    costo_total = costos[0][estado]
+
+    for t in range(n):
+        decision = decisiones[t][estado]
+        print(f"  Mes {t + 1}: Producir {decision} productos (Inventario inicial: {estado})")
+        estado = estado + decision - demanda[t]
+
+    print(f"\n💰 Costo total mínimo: {costo_total}")
+
+if __name__ == "__main__":
+    n, capacidad_max, inventario_inicial, demanda, costo_produccion, costo_inventario = iniciar_programa()
+    costos, decisiones = resolver_planificacion(n, capacidad_max, inventario_inicial, demanda, costo_produccion, costo_inventario)
+    mostrar_resultados(n, inventario_inicial, decisiones, costos)
